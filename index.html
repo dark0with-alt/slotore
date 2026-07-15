@@ -16,9 +16,9 @@
     --text: #eef1ff;
     --muted: #8a92b8;
     --accent: #5b8cff;
-    --down: #ff7a59;   /* エキセントリック（下ろす） */
+    --down: #ff7a59;   /* エキセントリック（下ろす）／運動 */
     --up: #4cd97b;     /* コンセントリック（上げる） */
-    --hold: #ffd166;   /* 静止 */
+    --hold: #ffd166;   /* 静止／準備 */
     --rest: #5bc8ff;   /* 休憩 */
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -35,7 +35,7 @@
   .app {
     width: 100%;
     max-width: 480px;
-    padding: 16px 16px 32px;
+    padding: 16px 16px 96px;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -48,6 +48,9 @@
     letter-spacing: .08em;
     color: var(--muted);
   }
+
+  .view { display: none; flex-direction: column; gap: 14px; }
+  .view.active { display: flex; }
 
   /* ===== メイン表示 ===== */
   .display {
@@ -97,6 +100,7 @@
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
+  .count-num.time { font-size: 56px; }
   .sub-label { font-size: 13px; color: var(--muted); }
 
   .rep-dots {
@@ -120,6 +124,7 @@
     font-weight: 700;
     color: var(--text);
     transition: filter .15s, transform .05s;
+    background: var(--panel2);
   }
   button:active { transform: scale(.97); }
   .btn-main {
@@ -203,187 +208,339 @@
 
   .note { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.6; }
 
-  /* フェーズ色をbodyに反映（フラッシュ演出） */
   .display.flash { animation: flash .3s; }
   @keyframes flash { 0% { background: var(--panel2); } 100% { background: var(--panel); } }
+
+  /* ===== シンプルタイマー ===== */
+  .time-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .time-btns button {
+    flex: 1 1 28%; padding: 12px 4px; font-size: 14px;
+    background: var(--panel2);
+  }
+
+  /* ===== メニュー表 ===== */
+  .menu-add { display: flex; gap: 8px; }
+  .menu-add input {
+    flex: 1;
+    background: var(--panel2);
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    color: var(--text);
+    font-size: 15px;
+    font-family: inherit;
+  }
+  .menu-add input::placeholder { color: var(--muted); }
+  .menu-add button { padding: 0 20px; font-size: 15px; background: var(--accent); }
+  .menu-list { display: flex; flex-direction: column; gap: 8px; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border-radius: 14px; padding: 12px 12px;
+  }
+  .menu-item .check {
+    width: 26px; height: 26px; min-width: 26px;
+    border-radius: 50%; border: 2px solid var(--muted);
+    background: none; font-size: 14px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .menu-item.done .check { background: var(--up); border-color: var(--up); color: #0c2416; }
+  .menu-item .txt { flex: 1; font-size: 15px; word-break: break-all; }
+  .menu-item.done .txt { color: var(--muted); text-decoration: line-through; }
+  .menu-item .mini {
+    width: 32px; height: 32px; min-width: 32px; border-radius: 8px;
+    background: var(--panel2); font-size: 14px; color: var(--muted);
+  }
+  .menu-item .del { color: #ff8a8a; }
+  .menu-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 24px 0; line-height: 1.8; }
+  .menu-tools { display: flex; gap: 8px; }
+  .menu-tools button { flex: 1; padding: 12px; font-size: 13px; background: var(--panel); color: var(--muted); }
+
+  /* ===== 下部タブ ===== */
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px;
+    display: flex;
+    background: var(--panel);
+    border-top: 1px solid #2a3155;
+    z-index: 10;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar button {
+    flex: 1;
+    background: none;
+    border-radius: 0;
+    padding: 10px 0 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 11px; font-weight: 600; color: var(--muted);
+  }
+  .tabbar button .ico { font-size: 20px; line-height: 1; }
+  .tabbar button.active { color: var(--accent); }
 </style>
 </head>
 <body>
 <div class="app">
-  <h1>スロトレ・メトロノーム</h1>
+  <h1 id="appTitle">スロトレ・メトロノーム</h1>
 
-  <div class="display" id="display">
-    <div class="status-row">
-      <div>セット <b id="setNow">1</b> / <span id="setTotal">3</span></div>
-      <div>レップ <b id="repNow">0</b> / <span id="repTotal">8</span></div>
-    </div>
-    <div class="ring-wrap">
-      <svg width="240" height="240" viewBox="0 0 240 240">
-        <circle class="ring-bg" cx="120" cy="120" r="108"/>
-        <circle class="ring-fg" id="ring" cx="120" cy="120" r="108"
-                stroke-dasharray="678.6" stroke-dashoffset="678.6"/>
-      </svg>
-      <div class="ring-center">
-        <div class="phase-label" id="phaseLabel">
-          <span class="phase-arrow" id="phaseArrow"></span>
-          <span id="phaseName">準備OK</span>
-        </div>
-        <div class="count-num" id="countNum">–</div>
-        <div class="sub-label" id="subLabel">スタートを押してください</div>
+  <!-- ============ スロトレ ============ -->
+  <div class="view" id="view-slotore">
+    <div class="display" id="sl-display">
+      <div class="status-row">
+        <div>セット <b id="sl-setNow">1</b> / <span id="sl-setTotal">3</span></div>
+        <div>レップ <b id="sl-repNow">0</b> / <span id="sl-repTotal">8</span></div>
       </div>
+      <div class="ring-wrap">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle class="ring-bg" cx="120" cy="120" r="108"/>
+          <circle class="ring-fg" id="sl-ring" cx="120" cy="120" r="108"
+                  stroke-dasharray="678.6" stroke-dashoffset="678.6"/>
+        </svg>
+        <div class="ring-center">
+          <div class="phase-label">
+            <span class="phase-arrow" id="sl-phaseArrow"></span>
+            <span id="sl-phaseName">準備OK</span>
+          </div>
+          <div class="count-num" id="sl-countNum">–</div>
+          <div class="sub-label" id="sl-subLabel">スタートを押してください</div>
+        </div>
+      </div>
+      <div class="rep-dots" id="sl-repDots"></div>
     </div>
-    <div class="rep-dots" id="repDots"></div>
+
+    <div class="controls">
+      <button class="btn-main" id="sl-startBtn">スタート</button>
+      <button class="btn-sub" id="sl-resetBtn">リセット</button>
+    </div>
+
+    <div class="settings">
+      <h2>テンポ（プリセット）</h2>
+      <div class="presets" id="sl-presets">
+        <button data-preset="3,1,3,1">3・1・3</button>
+        <button data-preset="4,1,4,1">4・1・4</button>
+        <button data-preset="5,1,5,1">5・1・5</button>
+        <button data-preset="3,0,3,0">3・0・3</button>
+      </div>
+
+      <h2>フェーズ（秒）</h2>
+      <div class="grid">
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--down)"></span>下ろす</span>
+          <div class="stepper" data-key="down" data-min="1" data-max="20">
+            <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--hold)"></span>下で静止</span>
+          <div class="stepper" data-key="holdBottom" data-min="0" data-max="10">
+            <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--up)"></span>上げる</span>
+          <div class="stepper" data-key="up" data-min="1" data-max="20">
+            <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--hold)"></span>上で静止</span>
+          <div class="stepper" data-key="holdTop" data-min="0" data-max="10">
+            <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>セット構成</h2>
+      <div class="grid">
+        <div class="field">
+          <span class="name">レップ数</span>
+          <div class="stepper" data-key="reps" data-min="1" data-max="30">
+            <button class="minus">−</button><span class="val">8</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">セット数</span>
+          <div class="stepper" data-key="sets" data-min="1" data-max="10">
+            <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field" style="grid-column: 1 / -1;">
+          <span class="name"><span class="dot" style="background:var(--rest)"></span>セット間休憩（秒）</span>
+          <div class="stepper" data-key="rest" data-min="0" data-max="300" data-step="10">
+            <button class="minus">−</button><span class="val">60</span><button class="plus">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>サウンド</h2>
+      <div class="toggle-row">
+        <span class="name">毎秒のカチ音（メトロノーム）</span>
+        <label class="switch"><input type="checkbox" id="sl-tickToggle" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span class="name">音声ガイド（下ろす／上げる など）</span>
+        <label class="switch"><input type="checkbox" id="sl-voiceToggle" checked><span class="slider"></span></label>
+      </div>
+
+      <p class="note">開始5秒前のカウントダウン付き。設定は自動保存されます。</p>
+    </div>
   </div>
 
-  <div class="controls">
-    <button class="btn-main" id="startBtn">スタート</button>
-    <button class="btn-sub" id="resetBtn">リセット</button>
+  <!-- ============ タバタ・HIIT ============ -->
+  <div class="view" id="view-tabata">
+    <div class="display" id="tb-display">
+      <div class="status-row">
+        <div>セット <b id="tb-setNow">1</b> / <span id="tb-setTotal">1</span></div>
+        <div>ラウンド <b id="tb-roundNow">0</b> / <span id="tb-roundTotal">8</span></div>
+      </div>
+      <div class="ring-wrap">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle class="ring-bg" cx="120" cy="120" r="108"/>
+          <circle class="ring-fg" id="tb-ring" cx="120" cy="120" r="108"
+                  stroke-dasharray="678.6" stroke-dashoffset="678.6"/>
+        </svg>
+        <div class="ring-center">
+          <div class="phase-label"><span id="tb-phaseName">準備OK</span></div>
+          <div class="count-num" id="tb-countNum">–</div>
+          <div class="sub-label" id="tb-subLabel">スタートを押してください</div>
+        </div>
+      </div>
+      <div class="rep-dots" id="tb-roundDots"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-main" id="tb-startBtn">スタート</button>
+      <button class="btn-sub" id="tb-resetBtn">リセット</button>
+    </div>
+
+    <div class="settings">
+      <h2>プリセット</h2>
+      <div class="presets" id="tb-presets">
+        <button data-preset="20,10,8">タバタ 20/10</button>
+        <button data-preset="30,15,10">HIIT 30/15</button>
+        <button data-preset="40,20,10">HIIT 40/20</button>
+        <button data-preset="45,15,8">45/15</button>
+      </div>
+
+      <h2>インターバル設定</h2>
+      <div class="grid">
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--down)"></span>運動（秒）</span>
+          <div class="stepper" data-key="work" data-min="5" data-max="300" data-step="5">
+            <button class="minus">−</button><span class="val">20</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--rest)"></span>休憩（秒）</span>
+          <div class="stepper" data-key="rest" data-min="0" data-max="120" data-step="5">
+            <button class="minus">−</button><span class="val">10</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">ラウンド数</span>
+          <div class="stepper" data-key="rounds" data-min="1" data-max="30">
+            <button class="minus">−</button><span class="val">8</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">セット数</span>
+          <div class="stepper" data-key="sets" data-min="1" data-max="10">
+            <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name"><span class="dot" style="background:var(--hold)"></span>準備（秒）</span>
+          <div class="stepper" data-key="prep" data-min="0" data-max="60" data-step="5">
+            <button class="minus">−</button><span class="val">10</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">セット間休憩（秒）</span>
+          <div class="stepper" data-key="setRest" data-min="0" data-max="300" data-step="10">
+            <button class="minus">−</button><span class="val">60</span><button class="plus">＋</button>
+          </div>
+        </div>
+      </div>
+
+      <h2>サウンド</h2>
+      <div class="toggle-row">
+        <span class="name">音声ガイド（ラウンド数／休憩 など）</span>
+        <label class="switch"><input type="checkbox" id="tb-voiceToggle" checked><span class="slider"></span></label>
+      </div>
+
+      <p class="note">残り3秒からカウントダウン音が鳴ります。設定は自動保存されます。</p>
+    </div>
   </div>
 
-  <div class="settings">
-    <h2>テンポ（プリセット）</h2>
-    <div class="presets">
-      <button data-preset="3,1,3,1">3・1・3</button>
-      <button data-preset="4,1,4,1">4・1・4</button>
-      <button data-preset="5,1,5,1">5・1・5</button>
-      <button data-preset="3,0,3,0">3・0・3</button>
-    </div>
-
-    <h2>フェーズ（秒）</h2>
-    <div class="grid">
-      <div class="field">
-        <span class="name"><span class="dot" style="background:var(--down)"></span>下ろす</span>
-        <div class="stepper" data-key="down" data-min="1" data-max="20">
-          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="name"><span class="dot" style="background:var(--hold)"></span>下で静止</span>
-        <div class="stepper" data-key="holdBottom" data-min="0" data-max="10">
-          <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="name"><span class="dot" style="background:var(--up)"></span>上げる</span>
-        <div class="stepper" data-key="up" data-min="1" data-max="20">
-          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="name"><span class="dot" style="background:var(--hold)"></span>上で静止</span>
-        <div class="stepper" data-key="holdTop" data-min="0" data-max="10">
-          <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+  <!-- ============ シンプルタイマー ============ -->
+  <div class="view" id="view-timer">
+    <div class="display" id="tm-display">
+      <div class="ring-wrap">
+        <svg width="240" height="240" viewBox="0 0 240 240">
+          <circle class="ring-bg" cx="120" cy="120" r="108"/>
+          <circle class="ring-fg" id="tm-ring" cx="120" cy="120" r="108"
+                  stroke-dasharray="678.6" stroke-dashoffset="678.6"/>
+        </svg>
+        <div class="ring-center">
+          <div class="phase-label"><span id="tm-phaseName">タイマー</span></div>
+          <div class="count-num time" id="tm-countNum">0:00</div>
+          <div class="sub-label" id="tm-subLabel">時間を設定してください</div>
         </div>
       </div>
     </div>
 
-    <h2>セット構成</h2>
-    <div class="grid">
-      <div class="field">
-        <span class="name">レップ数</span>
-        <div class="stepper" data-key="reps" data-min="1" data-max="30">
-          <button class="minus">−</button><span class="val">8</span><button class="plus">＋</button>
-        </div>
-      </div>
-      <div class="field">
-        <span class="name">セット数</span>
-        <div class="stepper" data-key="sets" data-min="1" data-max="10">
-          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
-        </div>
-      </div>
-      <div class="field" style="grid-column: 1 / -1;">
-        <span class="name"><span class="dot" style="background:var(--rest)"></span>セット間休憩（秒）</span>
-        <div class="stepper" data-key="rest" data-min="0" data-max="300" data-step="10">
-          <button class="minus">−</button><span class="val">60</span><button class="plus">＋</button>
-        </div>
-      </div>
+    <div class="controls">
+      <button class="btn-main" id="tm-startBtn">スタート</button>
+      <button class="btn-sub" id="tm-resetBtn">リセット</button>
     </div>
 
-    <h2>サウンド</h2>
-    <div class="toggle-row">
-      <span class="name">毎秒のカチ音（メトロノーム）</span>
-      <label class="switch"><input type="checkbox" id="tickToggle" checked><span class="slider"></span></label>
+    <div class="settings">
+      <h2>時間を追加</h2>
+      <div class="time-btns">
+        <button data-add="600">+10分</button>
+        <button data-add="300">+5分</button>
+        <button data-add="60">+1分</button>
+        <button data-add="30">+30秒</button>
+        <button data-add="10">+10秒</button>
+        <button data-add="0" id="tm-clearBtn" style="color:#ff8a8a">クリア</button>
+      </div>
+      <h2>よく使う時間</h2>
+      <div class="presets" id="tm-presets">
+        <button data-secs="60">1分</button>
+        <button data-secs="180">3分</button>
+        <button data-secs="300">5分</button>
+        <button data-secs="600">10分</button>
+      </div>
+      <p class="note">終了時にアラーム音とバイブ（対応端末）でお知らせします。</p>
     </div>
-    <div class="toggle-row">
-      <span class="name">音声ガイド（下ろす／上げる など）</span>
-      <label class="switch"><input type="checkbox" id="voiceToggle" checked><span class="slider"></span></label>
-    </div>
+  </div>
 
-    <p class="note">開始5秒前のカウントダウン付き。画面は自動でスリープしません（対応ブラウザのみ）。<br>設定は自動保存されます。</p>
+  <!-- ============ トレーニングメニュー ============ -->
+  <div class="view" id="view-menu">
+    <div class="menu-add">
+      <input type="text" id="mn-input" placeholder="例: スクワット 3セット×8回" maxlength="100">
+      <button id="mn-addBtn">追加</button>
+    </div>
+    <div class="menu-list" id="mn-list"></div>
+    <div class="menu-tools">
+      <button id="mn-uncheckBtn">チェックを全部外す</button>
+      <button id="mn-clearDoneBtn">完了した項目を削除</button>
+    </div>
+    <p class="note">今日やるメニューを書き出して、終わったらタップでチェック。<br>並べ替えは ↑↓ ボタンで。データは端末内に保存されます。</p>
   </div>
 </div>
 
+<!-- 下部タブ -->
+<nav class="tabbar">
+  <button data-view="slotore" data-title="スロトレ・メトロノーム"><span class="ico">🏋️</span>スロトレ</button>
+  <button data-view="tabata" data-title="タバタ・HIIT"><span class="ico">🔥</span>タバタ</button>
+  <button data-view="timer" data-title="シンプルタイマー"><span class="ico">⏲️</span>タイマー</button>
+  <button data-view="menu" data-title="トレーニングメニュー"><span class="ico">📋</span>メニュー</button>
+</nav>
+
 <script>
-(() => {
-  "use strict";
+"use strict";
 
-  // ===== 設定 =====
-  const defaults = { down: 3, holdBottom: 1, up: 3, holdTop: 1, reps: 8, sets: 3, rest: 60, tick: true, voice: true };
-  let cfg = { ...defaults };
-  try {
-    const saved = JSON.parse(localStorage.getItem("slowTrainerCfg") || "{}");
-    cfg = { ...defaults, ...saved };
-  } catch (e) { /* 破損時はデフォルト */ }
-
-  const save = () => localStorage.setItem("slowTrainerCfg", JSON.stringify(cfg));
-
-  // ===== DOM =====
-  const $ = (id) => document.getElementById(id);
-  const display = $("display"), ring = $("ring");
-  const phaseName = $("phaseName"), phaseArrow = $("phaseArrow");
-  const countNum = $("countNum"), subLabel = $("subLabel");
-  const setNow = $("setNow"), setTotal = $("setTotal");
-  const repNow = $("repNow"), repTotal = $("repTotal");
-  const repDots = $("repDots");
-  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
-  const RING_LEN = 2 * Math.PI * 108;
-
-  // ステッパー初期化
-  document.querySelectorAll(".stepper").forEach(st => {
-    const key = st.dataset.key;
-    const min = +st.dataset.min, max = +st.dataset.max, step = +(st.dataset.step || 1);
-    const val = st.querySelector(".val");
-    val.textContent = cfg[key];
-    const change = (d) => {
-      cfg[key] = Math.min(max, Math.max(min, cfg[key] + d * step));
-      val.textContent = cfg[key];
-      save();
-      clearPresetHighlight();
-      if (state === "idle") renderIdle();
-    };
-    st.querySelector(".minus").addEventListener("click", () => change(-1));
-    st.querySelector(".plus").addEventListener("click", () => change(1));
-  });
-
-  // プリセット
-  const presetBtns = document.querySelectorAll(".presets button");
-  const clearPresetHighlight = () => presetBtns.forEach(b => b.classList.remove("active"));
-  const syncPresetHighlight = () => {
-    clearPresetHighlight();
-    presetBtns.forEach(b => {
-      const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
-      if (cfg.down === d && cfg.holdBottom === hb && cfg.up === u && cfg.holdTop === ht) b.classList.add("active");
-    });
-  };
-  presetBtns.forEach(b => b.addEventListener("click", () => {
-    const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
-    Object.assign(cfg, { down: d, holdBottom: hb, up: u, holdTop: ht });
-    document.querySelectorAll(".stepper").forEach(st => {
-      if (st.dataset.key in cfg) st.querySelector(".val").textContent = cfg[st.dataset.key];
-    });
-    save();
-    syncPresetHighlight();
-    if (state === "idle") renderIdle();
-  }));
-  syncPresetHighlight();
-
-  // トグル
-  $("tickToggle").checked = cfg.tick;
-  $("voiceToggle").checked = cfg.voice;
-  $("tickToggle").addEventListener("change", e => { cfg.tick = e.target.checked; save(); });
-  $("voiceToggle").addEventListener("change", e => { cfg.voice = e.target.checked; save(); });
-
-  // ===== サウンド =====
+/* ================= 共通ユーティリティ ================= */
+const App = (() => {
   let audioCtx = null;
   const ensureAudio = () => {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -402,64 +559,154 @@
     osc.start(t);
     osc.stop(t + dur + 0.02);
   };
-  const sounds = {
-    tick:       () => beep(1000, 0.05, 0.25),
-    phaseDown:  () => beep(440, 0.15, 0.6),           // 低音 = 下ろす
-    phaseUp:    () => beep(880, 0.15, 0.6),           // 高音 = 上げる
-    hold:       () => beep(660, 0.1, 0.45),
-    repDone:    () => { beep(1200, 0.09, 0.5); setTimeout(() => beep(1500, 0.09, 0.5), 110); },
-    setDone:    () => { [880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.14, 0.6), i * 150)); },
-    allDone:    () => { [660, 880, 1100, 1320, 1760].forEach((f, i) => setTimeout(() => beep(f, 0.18, 0.6, "triangle"), i * 160)); },
-    countdown:  () => beep(700, 0.1, 0.5),
-    go:         () => beep(1400, 0.25, 0.6),
-  };
-
   const speak = (text) => {
-    if (!cfg.voice || !("speechSynthesis" in window)) return;
+    if (!("speechSynthesis" in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "ja-JP";
     u.rate = 1.15;
     speechSynthesis.speak(u);
   };
+  const buzz = (pattern) => {
+    if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+  };
 
-  // ===== Wake Lock =====
+  // Wake Lock
   let wakeLock = null;
   const acquireWakeLock = async () => {
     try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
   };
   const releaseWakeLock = () => { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state === "running") acquireWakeLock();
-  });
 
-  // ===== タイマー本体 =====
-  // フェーズ列を構築してインデックスで進行する
-  let state = "idle";          // idle | running | paused | done
-  let plan = [];               // {kind, label, arrow, secs, color, rep, set, announce}
-  let planIdx = 0;
-  let secLeft = 0;             // 現フェーズ残り秒
-  let timerId = null;
-  let phaseStart = 0;          // performance.now() 基準
-  let phaseDur = 0;
-  let pausedElapsed = 0;
-
-  const COLORS = {
-    down: "var(--down)", up: "var(--up)", hold: "var(--hold)",
-    rest: "var(--rest)", ready: "var(--accent)",
+  // 同時に走るタイマーは1つだけ（他モードのを一時停止する）
+  let currentPauser = null;
+  const claimRunning = (pauseFn) => {
+    if (currentPauser && currentPauser !== pauseFn) { try { currentPauser(); } catch (e) {} }
+    currentPauser = pauseFn;
   };
+  const releaseRunning = (pauseFn) => { if (currentPauser === pauseFn) currentPauser = null; };
+
+  // 設定つきステッパー初期化
+  const initSteppers = (rootEl, cfg, onChange) => {
+    rootEl.querySelectorAll(".stepper").forEach(st => {
+      const key = st.dataset.key;
+      const min = +st.dataset.min, max = +st.dataset.max, step = +(st.dataset.step || 1);
+      const val = st.querySelector(".val");
+      val.textContent = cfg[key];
+      const change = (d) => {
+        cfg[key] = Math.min(max, Math.max(min, cfg[key] + d * step));
+        val.textContent = cfg[key];
+        onChange();
+      };
+      st.querySelector(".minus").addEventListener("click", () => change(-1));
+      st.querySelector(".plus").addEventListener("click", () => change(1));
+    });
+  };
+  const syncStepperVals = (rootEl, cfg) => {
+    rootEl.querySelectorAll(".stepper").forEach(st => {
+      if (st.dataset.key in cfg) st.querySelector(".val").textContent = cfg[st.dataset.key];
+    });
+  };
+
+  const loadCfg = (key, defaults) => {
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") }; }
+    catch (e) { return { ...defaults }; }
+  };
+
+  const flash = (el) => { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); };
+
+  const RING_LEN = 2 * Math.PI * 108;
+
+  return { ensureAudio, beep, speak, buzz, acquireWakeLock, releaseWakeLock,
+           claimRunning, releaseRunning, initSteppers, syncStepperVals, loadCfg, flash, RING_LEN };
+})();
+
+/* ================= タブ切り替え ================= */
+(() => {
+  const tabs = document.querySelectorAll(".tabbar button");
+  const title = document.getElementById("appTitle");
+  const show = (name) => {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+    tabs.forEach(b => {
+      const on = b.dataset.view === name;
+      b.classList.toggle("active", on);
+      if (on) title.textContent = b.dataset.title;
+    });
+    localStorage.setItem("slotoreTab", name);
+  };
+  tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.view)));
+  const saved = localStorage.getItem("slotoreTab");
+  show(saved && document.getElementById("view-" + saved) ? saved : "slotore");
+})();
+
+/* ================= モード1: スロトレ ================= */
+(() => {
+  const root = document.getElementById("view-slotore");
+  const defaults = { down: 3, holdBottom: 1, up: 3, holdTop: 1, reps: 8, sets: 3, rest: 60, tick: true, voice: true };
+  const cfg = App.loadCfg("slotoreCfg", defaults);
+  const save = () => localStorage.setItem("slotoreCfg", JSON.stringify(cfg));
+
+  const $ = (id) => document.getElementById("sl-" + id);
+  const display = $("display"), ring = $("ring");
+  const phaseName = $("phaseName"), phaseArrow = $("phaseArrow");
+  const countNum = $("countNum"), subLabel = $("subLabel");
+  const setNow = $("setNow"), setTotal = $("setTotal");
+  const repNow = $("repNow"), repTotal = $("repTotal");
+  const repDots = $("repDots");
+  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
+
+  App.initSteppers(root, cfg, () => { save(); syncPresetHighlight(); if (state === "idle") renderIdle(); });
+
+  const presetBtns = root.querySelectorAll("#sl-presets button");
+  const syncPresetHighlight = () => {
+    presetBtns.forEach(b => {
+      const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
+      b.classList.toggle("active", cfg.down === d && cfg.holdBottom === hb && cfg.up === u && cfg.holdTop === ht);
+    });
+  };
+  presetBtns.forEach(b => b.addEventListener("click", () => {
+    const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
+    Object.assign(cfg, { down: d, holdBottom: hb, up: u, holdTop: ht });
+    App.syncStepperVals(root, cfg);
+    save();
+    syncPresetHighlight();
+    if (state === "idle") renderIdle();
+  }));
+  syncPresetHighlight();
+
+  $("tickToggle").checked = cfg.tick;
+  $("voiceToggle").checked = cfg.voice;
+  $("tickToggle").addEventListener("change", e => { cfg.tick = e.target.checked; save(); });
+  $("voiceToggle").addEventListener("change", e => { cfg.voice = e.target.checked; save(); });
+
+  const speak = (t) => { if (cfg.voice) App.speak(t); };
+  const sounds = {
+    tick:       () => App.beep(1000, 0.05, 0.25),
+    phaseDown:  () => App.beep(440, 0.15, 0.6),
+    phaseUp:    () => App.beep(880, 0.15, 0.6),
+    hold:       () => App.beep(660, 0.1, 0.45),
+    repDone:    () => { App.beep(1200, 0.09, 0.5); setTimeout(() => App.beep(1500, 0.09, 0.5), 110); },
+    setDone:    () => { [880, 1100, 1320].forEach((f, i) => setTimeout(() => App.beep(f, 0.14, 0.6), i * 150)); },
+    allDone:    () => { [660, 880, 1100, 1320, 1760].forEach((f, i) => setTimeout(() => App.beep(f, 0.18, 0.6, "triangle"), i * 160)); },
+    countdown:  () => App.beep(700, 0.1, 0.5),
+    go:         () => App.beep(1400, 0.25, 0.6),
+  };
+
+  let state = "idle";
+  let plan = [], planIdx = 0, secLeft = 0, timerId = null;
+  let phaseStart = 0, phaseDur = 0, pausedElapsed = 0;
+
+  const COLORS = { down: "var(--down)", up: "var(--up)", hold: "var(--hold)", rest: "var(--rest)", ready: "var(--accent)" };
 
   const buildPlan = () => {
     const p = [];
-    p.push({ kind: "ready", label: "準備", arrow: "", secs: 5, color: COLORS.ready, set: 1, rep: 0, announce: "まもなく開始" });
+    p.push({ kind: "ready", label: "準備", arrow: "", secs: 5, color: COLORS.ready, set: 1, rep: 0 });
     for (let s = 1; s <= cfg.sets; s++) {
       for (let r = 1; r <= cfg.reps; r++) {
-        p.push({ kind: "down", label: "下ろす", arrow: "↓", secs: cfg.down, color: COLORS.down, set: s, rep: r, announce: "下ろす" });
-        if (cfg.holdBottom > 0)
-          p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdBottom, color: COLORS.hold, set: s, rep: r, announce: "キープ" });
-        p.push({ kind: "up", label: "上げる", arrow: "↑", secs: cfg.up, color: COLORS.up, set: s, rep: r, announce: "上げる" });
-        if (cfg.holdTop > 0)
-          p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdTop, color: COLORS.hold, set: s, rep: r, announce: "キープ" });
+        p.push({ kind: "down", label: "下ろす", arrow: "↓", secs: cfg.down, color: COLORS.down, set: s, rep: r });
+        if (cfg.holdBottom > 0) p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdBottom, color: COLORS.hold, set: s, rep: r });
+        p.push({ kind: "up", label: "上げる", arrow: "↑", secs: cfg.up, color: COLORS.up, set: s, rep: r });
+        if (cfg.holdTop > 0) p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdTop, color: COLORS.hold, set: s, rep: r });
       }
       if (s < cfg.sets && cfg.rest > 0)
         p.push({ kind: "rest", label: "休憩", arrow: "☕", secs: cfg.rest, color: COLORS.rest, set: s, rep: cfg.reps, announce: `${s}セット終了。休憩` });
@@ -467,7 +714,7 @@
     return p;
   };
 
-  const renderDots = (set, rep) => {
+  const renderDots = (rep) => {
     repDots.innerHTML = "";
     if (cfg.reps > 30) return;
     for (let i = 1; i <= cfg.reps; i++) {
@@ -490,9 +737,9 @@
     const m = Math.floor(total / 60), sec = total % 60;
     countNum.textContent = "–";
     subLabel.textContent = `1レップ ${oneRep}秒 ／ 合計 約${m}分${sec ? sec + "秒" : ""}`;
-    ring.style.strokeDashoffset = RING_LEN;
+    ring.style.strokeDashoffset = App.RING_LEN;
     ring.style.stroke = COLORS.ready;
-    renderDots(1, 0);
+    renderDots(0);
   };
 
   const enterPhase = (idx) => {
@@ -509,30 +756,22 @@
     ring.style.stroke = ph.color;
     setNow.textContent = ph.set;
     repNow.textContent = ph.kind === "ready" ? 0 : ph.rep;
-    renderDots(ph.set, ph.kind === "ready" || ph.kind === "rest" ? 0 : ph.rep);
-    display.classList.remove("flash");
-    void display.offsetWidth;
-    display.classList.add("flash");
+    renderDots(ph.kind === "ready" || ph.kind === "rest" ? 0 : ph.rep);
+    App.flash(display);
 
-    if (ph.kind === "ready") {
-      subLabel.textContent = "開始カウントダウン";
-    } else if (ph.kind === "rest") {
-      subLabel.textContent = `次: セット ${ph.set + 1}`;
-    } else {
-      subLabel.textContent = `セット${ph.set} レップ${ph.rep}`;
-    }
+    if (ph.kind === "ready") subLabel.textContent = "開始カウントダウン";
+    else if (ph.kind === "rest") subLabel.textContent = `次: セット ${ph.set + 1}`;
+    else subLabel.textContent = `セット${ph.set} レップ${ph.rep}`;
 
-    // フェーズ開始音・音声
-    if (ph.kind === "down") { sounds.phaseDown(); speak(ph.announce); }
-    else if (ph.kind === "up") { sounds.phaseUp(); speak(ph.announce); }
-    else if (ph.kind === "hold") { sounds.hold(); if (ph.secs >= 2) speak(ph.announce); }
-    else if (ph.kind === "rest") { sounds.setDone(); speak(ph.announce); }
+    if (ph.kind === "down") { sounds.phaseDown(); speak("下ろす"); }
+    else if (ph.kind === "up") { sounds.phaseUp(); speak("上げる"); }
+    else if (ph.kind === "hold") { sounds.hold(); if (ph.secs >= 2) speak("キープ"); }
+    else if (ph.kind === "rest") { sounds.setDone(); App.buzz(300); speak(ph.announce); }
     else if (ph.kind === "ready") { speak("始めます"); }
   };
 
   const advance = () => {
     const cur = plan[planIdx];
-    // レップ完了音（上で静止が最後 or 上げるが最後のフェーズだったとき）
     const next = plan[planIdx + 1];
     if (cur && cur.kind !== "ready" && cur.kind !== "rest" && next &&
         (next.kind === "down" || next.kind === "rest") && cur.rep >= 1) {
@@ -547,9 +786,8 @@
     if (state !== "running") return;
     const elapsed = (performance.now() - phaseStart) / 1000 + pausedElapsed;
     const remain = phaseDur - elapsed;
-    // リング更新（滑らかに）
     const frac = Math.min(1, elapsed / phaseDur);
-    ring.style.strokeDashoffset = RING_LEN * (1 - frac);
+    ring.style.strokeDashoffset = App.RING_LEN * (1 - frac);
 
     const newSecLeft = Math.max(0, Math.ceil(remain));
     if (newSecLeft !== secLeft) {
@@ -557,22 +795,30 @@
       if (secLeft > 0) {
         countNum.textContent = secLeft;
         const ph = plan[planIdx];
-        if (ph.kind === "ready") {
-          sounds.countdown();
-        } else if (ph.kind === "rest") {
+        if (ph.kind === "ready") sounds.countdown();
+        else if (ph.kind === "rest") {
           if (secLeft <= 3) sounds.countdown();
-          else if (cfg.tick && secLeft % 10 === 0) sounds.tick();
-          countNum.textContent = secLeft;
-        } else if (cfg.tick) {
-          sounds.tick();
-        }
+        } else if (cfg.tick) sounds.tick();
       }
     }
     if (remain <= 0) advance();
   };
 
+  const pause = () => {
+    if (state !== "running") return;
+    pausedElapsed += (performance.now() - phaseStart) / 1000;
+    state = "paused";
+    clearInterval(timerId);
+    startBtn.textContent = "再開";
+    startBtn.classList.remove("running");
+    subLabel.textContent = "一時停止中";
+    speechSynthesis && speechSynthesis.cancel();
+    App.releaseRunning(pause);
+  };
+
   const start = () => {
-    ensureAudio();
+    App.ensureAudio();
+    App.claimRunning(pause);
     if (state === "idle" || state === "done") {
       plan = buildPlan();
       state = "running";
@@ -585,10 +831,195 @@
     }
     startBtn.textContent = "一時停止";
     startBtn.classList.add("running");
-    acquireWakeLock();
-    // rAFはタブ非表示で止まるため、setIntervalで駆動（進行はタイムスタンプ基準）
+    App.acquireWakeLock();
     clearInterval(timerId);
     timerId = setInterval(loop, 100);
+  };
+
+  const reset = () => {
+    state = "idle";
+    clearInterval(timerId);
+    App.releaseRunning(pause);
+    startBtn.textContent = "スタート";
+    startBtn.classList.remove("running");
+    App.releaseWakeLock();
+    speechSynthesis && speechSynthesis.cancel();
+    renderIdle();
+  };
+
+  const finish = () => {
+    state = "done";
+    clearInterval(timerId);
+    App.releaseRunning(pause);
+    startBtn.textContent = "もう一度";
+    startBtn.classList.remove("running");
+    App.releaseWakeLock();
+    phaseArrow.textContent = "🎉";
+    phaseName.textContent = "完了！";
+    countNum.textContent = "✓";
+    subLabel.textContent = `${cfg.sets}セット × ${cfg.reps}レップ お疲れさまでした`;
+    ring.style.strokeDashoffset = 0;
+    ring.style.stroke = COLORS.up;
+    renderDots(cfg.reps + 1);
+    sounds.allDone();
+    App.buzz([200, 100, 200, 100, 400]);
+    speak("トレーニング完了。お疲れさまでした");
+  };
+
+  startBtn.addEventListener("click", () => { if (state === "running") pause(); else start(); });
+  resetBtn.addEventListener("click", reset);
+  renderIdle();
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state === "running") App.acquireWakeLock();
+  });
+})();
+
+/* ================= モード2: タバタ・HIIT ================= */
+(() => {
+  const root = document.getElementById("view-tabata");
+  const defaults = { work: 20, rest: 10, rounds: 8, sets: 1, prep: 10, setRest: 60, voice: true };
+  const cfg = App.loadCfg("tabataCfg", defaults);
+  const save = () => localStorage.setItem("tabataCfg", JSON.stringify(cfg));
+
+  const $ = (id) => document.getElementById("tb-" + id);
+  const display = $("display"), ring = $("ring");
+  const phaseName = $("phaseName"), countNum = $("countNum"), subLabel = $("subLabel");
+  const setNow = $("setNow"), setTotal = $("setTotal");
+  const roundNow = $("roundNow"), roundTotal = $("roundTotal");
+  const roundDots = $("roundDots");
+  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
+
+  App.initSteppers(root, cfg, () => { save(); syncPresetHighlight(); if (state === "idle") renderIdle(); });
+
+  const presetBtns = root.querySelectorAll("#tb-presets button");
+  const syncPresetHighlight = () => {
+    presetBtns.forEach(b => {
+      const [w, r, n] = b.dataset.preset.split(",").map(Number);
+      b.classList.toggle("active", cfg.work === w && cfg.rest === r && cfg.rounds === n);
+    });
+  };
+  presetBtns.forEach(b => b.addEventListener("click", () => {
+    const [w, r, n] = b.dataset.preset.split(",").map(Number);
+    Object.assign(cfg, { work: w, rest: r, rounds: n });
+    App.syncStepperVals(root, cfg);
+    save();
+    syncPresetHighlight();
+    if (state === "idle") renderIdle();
+  }));
+  syncPresetHighlight();
+
+  $("voiceToggle").checked = cfg.voice;
+  $("voiceToggle").addEventListener("change", e => { cfg.voice = e.target.checked; save(); });
+  const speak = (t) => { if (cfg.voice) App.speak(t); };
+
+  const sounds = {
+    workStart: () => { App.beep(1400, 0.12, 0.6); setTimeout(() => App.beep(1400, 0.12, 0.6), 150); },
+    restStart: () => App.beep(520, 0.25, 0.55),
+    countdown: () => App.beep(800, 0.1, 0.55),
+    allDone:   () => { [660, 880, 1100, 1320, 1760].forEach((f, i) => setTimeout(() => App.beep(f, 0.18, 0.6, "triangle"), i * 160)); },
+  };
+
+  let state = "idle";
+  let plan = [], planIdx = 0, secLeft = 0, timerId = null;
+  let phaseStart = 0, phaseDur = 0, pausedElapsed = 0;
+
+  const COLORS = { work: "var(--down)", rest: "var(--rest)", prep: "var(--hold)", setRest: "var(--rest)" };
+
+  const buildPlan = () => {
+    const p = [];
+    if (cfg.prep > 0) p.push({ kind: "prep", label: "準備", secs: cfg.prep, color: COLORS.prep, set: 1, round: 0 });
+    for (let s = 1; s <= cfg.sets; s++) {
+      for (let r = 1; r <= cfg.rounds; r++) {
+        p.push({ kind: "work", label: "運動", secs: cfg.work, color: COLORS.work, set: s, round: r });
+        const lastRound = r === cfg.rounds;
+        if (!lastRound && cfg.rest > 0)
+          p.push({ kind: "rest", label: "休憩", secs: cfg.rest, color: COLORS.rest, set: s, round: r });
+      }
+      if (s < cfg.sets && cfg.setRest > 0)
+        p.push({ kind: "setRest", label: "セット休憩", secs: cfg.setRest, color: COLORS.setRest, set: s, round: cfg.rounds });
+    }
+    return p;
+  };
+
+  const totalSecs = () => {
+    const oneSet = cfg.work * cfg.rounds + cfg.rest * (cfg.rounds - 1);
+    return cfg.prep + oneSet * cfg.sets + cfg.setRest * (cfg.sets - 1);
+  };
+
+  const renderDots = (round) => {
+    roundDots.innerHTML = "";
+    if (cfg.rounds > 30) return;
+    for (let i = 1; i <= cfg.rounds; i++) {
+      const d = document.createElement("span");
+      if (i < round) d.classList.add("done");
+      else if (i === round) d.classList.add("now");
+      roundDots.appendChild(d);
+    }
+  };
+
+  const renderIdle = () => {
+    setNow.textContent = "1";
+    setTotal.textContent = cfg.sets;
+    roundNow.textContent = "0";
+    roundTotal.textContent = cfg.rounds;
+    phaseName.textContent = "準備OK";
+    const total = totalSecs();
+    const m = Math.floor(total / 60), sec = total % 60;
+    countNum.textContent = "–";
+    subLabel.textContent = `${cfg.work}秒運動＋${cfg.rest}秒休憩 ／ 合計 約${m}分${sec ? sec + "秒" : ""}`;
+    ring.style.strokeDashoffset = App.RING_LEN;
+    ring.style.stroke = "var(--accent)";
+    renderDots(0);
+  };
+
+  const enterPhase = (idx) => {
+    planIdx = idx;
+    const ph = plan[idx];
+    secLeft = ph.secs;
+    phaseDur = ph.secs;
+    phaseStart = performance.now();
+    pausedElapsed = 0;
+
+    phaseName.textContent = ph.label;
+    countNum.textContent = secLeft;
+    ring.style.stroke = ph.color;
+    setNow.textContent = ph.set;
+    roundNow.textContent = ph.round;
+    renderDots(ph.kind === "work" || ph.kind === "rest" ? ph.round : 0);
+    App.flash(display);
+
+    if (ph.kind === "prep") { subLabel.textContent = "まもなく開始"; speak("準備"); }
+    else if (ph.kind === "work") {
+      subLabel.textContent = `全力で！ (セット${ph.set})`;
+      sounds.workStart(); App.buzz(200);
+      speak(`ラウンド${ph.round}`);
+    }
+    else if (ph.kind === "rest") { subLabel.textContent = `次: ラウンド${ph.round + 1}`; sounds.restStart(); App.buzz(100); speak("休憩"); }
+    else if (ph.kind === "setRest") { subLabel.textContent = `次: セット${ph.set + 1}`; sounds.restStart(); App.buzz(300); speak(`${ph.set}セット終了。長めの休憩`); }
+  };
+
+  const advance = () => {
+    if (planIdx + 1 >= plan.length) { finish(); return; }
+    enterPhase(planIdx + 1);
+  };
+
+  const loop = () => {
+    if (state !== "running") return;
+    const elapsed = (performance.now() - phaseStart) / 1000 + pausedElapsed;
+    const remain = phaseDur - elapsed;
+    const frac = Math.min(1, elapsed / phaseDur);
+    ring.style.strokeDashoffset = App.RING_LEN * (1 - frac);
+
+    const newSecLeft = Math.max(0, Math.ceil(remain));
+    if (newSecLeft !== secLeft) {
+      secLeft = newSecLeft;
+      if (secLeft > 0) {
+        countNum.textContent = secLeft;
+        if (secLeft <= 3) sounds.countdown();
+      }
+    }
+    if (remain <= 0) advance();
   };
 
   const pause = () => {
@@ -600,14 +1031,37 @@
     startBtn.classList.remove("running");
     subLabel.textContent = "一時停止中";
     speechSynthesis && speechSynthesis.cancel();
+    App.releaseRunning(pause);
+  };
+
+  const start = () => {
+    App.ensureAudio();
+    App.claimRunning(pause);
+    if (state === "idle" || state === "done") {
+      plan = buildPlan();
+      if (plan.length === 0) return;
+      state = "running";
+      setTotal.textContent = cfg.sets;
+      roundTotal.textContent = cfg.rounds;
+      enterPhase(0);
+    } else if (state === "paused") {
+      state = "running";
+      phaseStart = performance.now();
+    }
+    startBtn.textContent = "一時停止";
+    startBtn.classList.add("running");
+    App.acquireWakeLock();
+    clearInterval(timerId);
+    timerId = setInterval(loop, 100);
   };
 
   const reset = () => {
     state = "idle";
     clearInterval(timerId);
+    App.releaseRunning(pause);
     startBtn.textContent = "スタート";
     startBtn.classList.remove("running");
-    releaseWakeLock();
+    App.releaseWakeLock();
     speechSynthesis && speechSynthesis.cancel();
     renderIdle();
   };
@@ -615,34 +1069,244 @@
   const finish = () => {
     state = "done";
     clearInterval(timerId);
+    App.releaseRunning(pause);
     startBtn.textContent = "もう一度";
     startBtn.classList.remove("running");
-    releaseWakeLock();
-    phaseArrow.textContent = "🎉";
-    phaseName.textContent = "完了！";
+    App.releaseWakeLock();
+    phaseName.textContent = "完了！🎉";
     countNum.textContent = "✓";
-    subLabel.textContent = `${cfg.sets}セット × ${cfg.reps}レップ お疲れさまでした`;
+    subLabel.textContent = `${cfg.sets}セット × ${cfg.rounds}ラウンド お疲れさまでした`;
     ring.style.strokeDashoffset = 0;
-    ring.style.stroke = COLORS.up;
-    renderDots(cfg.sets, cfg.reps + 1);
+    ring.style.stroke = "var(--up)";
+    renderDots(cfg.rounds + 1);
     sounds.allDone();
-    speak("トレーニング完了。お疲れさまでした");
+    App.buzz([200, 100, 200, 100, 400]);
+    speak("ワークアウト完了。お疲れさまでした");
   };
 
-  startBtn.addEventListener("click", () => {
-    if (state === "running") pause(); else start();
-  });
+  startBtn.addEventListener("click", () => { if (state === "running") pause(); else start(); });
   resetBtn.addEventListener("click", reset);
-
   renderIdle();
-
-  // PWA: サービスワーカー登録（オフライン対応）
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
-    });
-  }
 })();
+
+/* ================= モード3: シンプルタイマー ================= */
+(() => {
+  const $ = (id) => document.getElementById("tm-" + id);
+  const display = $("display"), ring = $("ring");
+  const phaseName = $("phaseName"), countNum = $("countNum"), subLabel = $("subLabel");
+  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
+
+  let duration = +(localStorage.getItem("timerDuration") || 180);
+  const MAX = 5999; // 99:59
+  let state = "idle";   // idle | running | paused | done
+  let remain = duration;
+  let timerId = null, endAt = 0, alarmId = null;
+
+  const fmt = (s) => {
+    s = Math.max(0, Math.round(s));
+    const m = Math.floor(s / 60), sec = s % 60;
+    return `${m}:${String(sec).padStart(2, "0")}`;
+  };
+
+  const render = () => {
+    countNum.textContent = fmt(state === "idle" || state === "done" ? duration : remain);
+    if (state === "idle") {
+      phaseName.textContent = "タイマー";
+      subLabel.textContent = duration > 0 ? "スタートを押してください" : "時間を設定してください";
+      ring.style.strokeDashoffset = duration > 0 ? 0 : App.RING_LEN;
+      ring.style.stroke = "var(--accent)";
+    }
+  };
+
+  const setDuration = (s) => {
+    duration = Math.min(MAX, Math.max(0, s));
+    localStorage.setItem("timerDuration", duration);
+    if (state === "running" || state === "paused") stopToIdle();
+    state = "idle";
+    render();
+  };
+
+  document.querySelectorAll("#view-timer .time-btns button").forEach(b => {
+    b.addEventListener("click", () => {
+      const add = +b.dataset.add;
+      if (add === 0) setDuration(0);
+      else setDuration((state === "idle" || state === "done" ? duration : remain) + add);
+    });
+  });
+  document.querySelectorAll("#tm-presets button").forEach(b => {
+    b.addEventListener("click", () => setDuration(+b.dataset.secs));
+  });
+
+  const loop = () => {
+    if (state !== "running") return;
+    remain = (endAt - performance.now()) / 1000;
+    const frac = Math.max(0, remain / duration);
+    ring.style.strokeDashoffset = App.RING_LEN * (1 - frac);
+    const disp = fmt(Math.ceil(remain));
+    if (countNum.textContent !== disp) {
+      countNum.textContent = disp;
+      const s = Math.ceil(remain);
+      if (s <= 3 && s > 0) App.beep(800, 0.1, 0.55);
+    }
+    if (remain <= 0) fire();
+  };
+
+  const stopAlarm = () => { if (alarmId) { clearInterval(alarmId); alarmId = null; } };
+
+  const fire = () => {
+    state = "done";
+    clearInterval(timerId);
+    App.releaseRunning(pause);
+    App.releaseWakeLock();
+    phaseName.textContent = "時間です！";
+    countNum.textContent = "0:00";
+    subLabel.textContent = "タップで停止";
+    ring.style.strokeDashoffset = App.RING_LEN;
+    ring.style.stroke = "var(--down)";
+    startBtn.textContent = "もう一度";
+    startBtn.classList.remove("running");
+    App.buzz([400, 200, 400, 200, 600]);
+    let n = 0;
+    const pattern = () => {
+      [1320, 1320, 1320].forEach((f, i) => setTimeout(() => App.beep(f, 0.15, 0.6), i * 200));
+      if (++n >= 5) stopAlarm();
+    };
+    pattern();
+    alarmId = setInterval(pattern, 1200);
+    display.addEventListener("click", stopAlarm, { once: true });
+  };
+
+  const pause = () => {
+    if (state !== "running") return;
+    state = "paused";
+    clearInterval(timerId);
+    startBtn.textContent = "再開";
+    startBtn.classList.remove("running");
+    subLabel.textContent = "一時停止中";
+    App.releaseRunning(pause);
+  };
+
+  const start = () => {
+    if (duration <= 0) return;
+    App.ensureAudio();
+    stopAlarm();
+    App.claimRunning(pause);
+    if (state === "idle" || state === "done") {
+      remain = duration;
+    }
+    endAt = performance.now() + remain * 1000;
+    state = "running";
+    phaseName.textContent = "カウントダウン";
+    subLabel.textContent = `${fmt(duration)} タイマー`;
+    ring.style.stroke = "var(--accent)";
+    startBtn.textContent = "一時停止";
+    startBtn.classList.add("running");
+    App.acquireWakeLock();
+    clearInterval(timerId);
+    timerId = setInterval(loop, 100);
+  };
+
+  const stopToIdle = () => {
+    clearInterval(timerId);
+    stopAlarm();
+    App.releaseRunning(pause);
+    App.releaseWakeLock();
+    startBtn.textContent = "スタート";
+    startBtn.classList.remove("running");
+  };
+
+  const reset = () => {
+    state = "idle";
+    stopToIdle();
+    render();
+  };
+
+  startBtn.addEventListener("click", () => { if (state === "running") pause(); else start(); });
+  resetBtn.addEventListener("click", reset);
+  render();
+})();
+
+/* ================= モード4: トレーニングメニュー ================= */
+(() => {
+  const input = document.getElementById("mn-input");
+  const addBtn = document.getElementById("mn-addBtn");
+  const list = document.getElementById("mn-list");
+  const uncheckBtn = document.getElementById("mn-uncheckBtn");
+  const clearDoneBtn = document.getElementById("mn-clearDoneBtn");
+
+  let items = [];
+  try { items = JSON.parse(localStorage.getItem("slotoreMenu") || "[]"); } catch (e) { items = []; }
+  const save = () => localStorage.setItem("slotoreMenu", JSON.stringify(items));
+
+  const render = () => {
+    list.innerHTML = "";
+    if (items.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "menu-empty";
+      empty.textContent = "メニューはまだありません。上の欄から追加してください。";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item, i) => {
+      const row = document.createElement("div");
+      row.className = "menu-item" + (item.done ? " done" : "");
+
+      const check = document.createElement("button");
+      check.className = "check";
+      check.textContent = item.done ? "✓" : "";
+      check.setAttribute("aria-label", "完了");
+      check.addEventListener("click", () => { item.done = !item.done; save(); render(); });
+
+      const txt = document.createElement("span");
+      txt.className = "txt";
+      txt.textContent = item.text;
+      txt.addEventListener("click", () => { item.done = !item.done; save(); render(); });
+
+      const up = document.createElement("button");
+      up.className = "mini";
+      up.textContent = "↑";
+      up.disabled = i === 0;
+      up.addEventListener("click", () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; save(); render(); });
+
+      const down = document.createElement("button");
+      down.className = "mini";
+      down.textContent = "↓";
+      down.disabled = i === items.length - 1;
+      down.addEventListener("click", () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; save(); render(); });
+
+      const del = document.createElement("button");
+      del.className = "mini del";
+      del.textContent = "✕";
+      del.addEventListener("click", () => { items.splice(i, 1); save(); render(); });
+
+      row.append(check, txt, up, down, del);
+      list.appendChild(row);
+    });
+  };
+
+  const add = () => {
+    const text = input.value.trim();
+    if (!text) return;
+    items.push({ text, done: false });
+    input.value = "";
+    save();
+    render();
+    input.focus();
+  };
+
+  addBtn.addEventListener("click", add);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+  uncheckBtn.addEventListener("click", () => { items.forEach(it => it.done = false); save(); render(); });
+  clearDoneBtn.addEventListener("click", () => { items = items.filter(it => !it.done); save(); render(); });
+  render();
+})();
+
+/* ================= PWA ================= */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
