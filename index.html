@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1220">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>スロトレ・メトロノーム</title>
+<style>
+  :root {
+    --bg: #0f1220;
+    --panel: #1a1f35;
+    --panel2: #232a4a;
+    --text: #eef1ff;
+    --muted: #8a92b8;
+    --accent: #5b8cff;
+    --down: #ff7a59;   /* エキセントリック（下ろす） */
+    --up: #4cd97b;     /* コンセントリック（上げる） */
+    --hold: #ffd166;   /* 静止 */
+    --rest: #5bc8ff;   /* 休憩 */
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    display: flex;
+    justify-content: center;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app {
+    width: 100%;
+    max-width: 480px;
+    padding: 16px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    padding-top: 4px;
+    letter-spacing: .08em;
+    color: var(--muted);
+  }
+
+  /* ===== メイン表示 ===== */
+  .display {
+    background: var(--panel);
+    border-radius: 20px;
+    padding: 20px 16px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .status-row b { color: var(--text); font-size: 16px; }
+
+  .ring-wrap { position: relative; width: 240px; height: 240px; margin: 8px auto; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--panel2); stroke-width: 12; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke .2s;
+  }
+  .ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 2px;
+  }
+  .phase-label {
+    font-size: 22px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .phase-arrow { font-size: 26px; line-height: 1; }
+  .count-num {
+    font-size: 72px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .sub-label { font-size: 13px; color: var(--muted); }
+
+  .rep-dots {
+    display: flex; justify-content: center; flex-wrap: wrap;
+    gap: 6px; margin-top: 10px; min-height: 10px;
+  }
+  .rep-dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--panel2);
+  }
+  .rep-dots span.done { background: var(--up); }
+  .rep-dots span.now { background: var(--accent); }
+
+  /* ===== コントロール ===== */
+  .controls { display: flex; gap: 10px; }
+  button {
+    font-family: inherit;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--text);
+    transition: filter .15s, transform .05s;
+  }
+  button:active { transform: scale(.97); }
+  .btn-main {
+    flex: 2;
+    padding: 18px;
+    font-size: 20px;
+    background: var(--accent);
+  }
+  .btn-main.running { background: #e05656; }
+  .btn-sub {
+    flex: 1;
+    padding: 18px;
+    font-size: 16px;
+    background: var(--panel2);
+  }
+  button:disabled { opacity: .4; cursor: default; }
+
+  /* ===== 設定 ===== */
+  .settings {
+    background: var(--panel);
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .settings h2 { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .presets { display: flex; gap: 8px; }
+  .presets button {
+    flex: 1; padding: 10px 4px; font-size: 13px;
+    background: var(--panel2); font-weight: 600;
+  }
+  .presets button.active { background: var(--accent); }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .field {
+    background: var(--panel2);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .field .name { font-size: 13px; color: var(--muted); }
+  .field .name .dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 50%; margin-right: 5px;
+  }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--panel); font-size: 18px; line-height: 1;
+  }
+  .stepper .val {
+    min-width: 34px; text-align: center;
+    font-size: 17px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel2); border-radius: 12px; padding: 10px 12px;
+  }
+  .toggle-row .name { font-size: 13px; color: var(--muted); }
+  .switch { position: relative; width: 46px; height: 26px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .slider {
+    position: absolute; inset: 0; border-radius: 13px;
+    background: var(--panel); transition: background .2s; cursor: pointer;
+  }
+  .switch .slider::before {
+    content: ""; position: absolute; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--muted);
+    top: 3px; left: 3px; transition: transform .2s, background .2s;
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); background: #fff; }
+
+  .note { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.6; }
+
+  /* フェーズ色をbodyに反映（フラッシュ演出） */
+  .display.flash { animation: flash .3s; }
+  @keyframes flash { 0% { background: var(--panel2); } 100% { background: var(--panel); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>スロトレ・メトロノーム</h1>
+
+  <div class="display" id="display">
+    <div class="status-row">
+      <div>セット <b id="setNow">1</b> / <span id="setTotal">3</span></div>
+      <div>レップ <b id="repNow">0</b> / <span id="repTotal">8</span></div>
+    </div>
+    <div class="ring-wrap">
+      <svg width="240" height="240" viewBox="0 0 240 240">
+        <circle class="ring-bg" cx="120" cy="120" r="108"/>
+        <circle class="ring-fg" id="ring" cx="120" cy="120" r="108"
+                stroke-dasharray="678.6" stroke-dashoffset="678.6"/>
+      </svg>
+      <div class="ring-center">
+        <div class="phase-label" id="phaseLabel">
+          <span class="phase-arrow" id="phaseArrow"></span>
+          <span id="phaseName">準備OK</span>
+        </div>
+        <div class="count-num" id="countNum">–</div>
+        <div class="sub-label" id="subLabel">スタートを押してください</div>
+      </div>
+    </div>
+    <div class="rep-dots" id="repDots"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-main" id="startBtn">スタート</button>
+    <button class="btn-sub" id="resetBtn">リセット</button>
+  </div>
+
+  <div class="settings">
+    <h2>テンポ（プリセット）</h2>
+    <div class="presets">
+      <button data-preset="3,1,3,1">3・1・3</button>
+      <button data-preset="4,1,4,1">4・1・4</button>
+      <button data-preset="5,1,5,1">5・1・5</button>
+      <button data-preset="3,0,3,0">3・0・3</button>
+    </div>
+
+    <h2>フェーズ（秒）</h2>
+    <div class="grid">
+      <div class="field">
+        <span class="name"><span class="dot" style="background:var(--down)"></span>下ろす</span>
+        <div class="stepper" data-key="down" data-min="1" data-max="20">
+          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name"><span class="dot" style="background:var(--hold)"></span>下で静止</span>
+        <div class="stepper" data-key="holdBottom" data-min="0" data-max="10">
+          <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name"><span class="dot" style="background:var(--up)"></span>上げる</span>
+        <div class="stepper" data-key="up" data-min="1" data-max="20">
+          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name"><span class="dot" style="background:var(--hold)"></span>上で静止</span>
+        <div class="stepper" data-key="holdTop" data-min="0" data-max="10">
+          <button class="minus">−</button><span class="val">1</span><button class="plus">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <h2>セット構成</h2>
+    <div class="grid">
+      <div class="field">
+        <span class="name">レップ数</span>
+        <div class="stepper" data-key="reps" data-min="1" data-max="30">
+          <button class="minus">−</button><span class="val">8</span><button class="plus">＋</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name">セット数</span>
+        <div class="stepper" data-key="sets" data-min="1" data-max="10">
+          <button class="minus">−</button><span class="val">3</span><button class="plus">＋</button>
+        </div>
+      </div>
+      <div class="field" style="grid-column: 1 / -1;">
+        <span class="name"><span class="dot" style="background:var(--rest)"></span>セット間休憩（秒）</span>
+        <div class="stepper" data-key="rest" data-min="0" data-max="300" data-step="10">
+          <button class="minus">−</button><span class="val">60</span><button class="plus">＋</button>
+        </div>
+      </div>
+    </div>
+
+    <h2>サウンド</h2>
+    <div class="toggle-row">
+      <span class="name">毎秒のカチ音（メトロノーム）</span>
+      <label class="switch"><input type="checkbox" id="tickToggle" checked><span class="slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <span class="name">音声ガイド（下ろす／上げる など）</span>
+      <label class="switch"><input type="checkbox" id="voiceToggle" checked><span class="slider"></span></label>
+    </div>
+
+    <p class="note">開始5秒前のカウントダウン付き。画面は自動でスリープしません（対応ブラウザのみ）。<br>設定は自動保存されます。</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ===== 設定 =====
+  const defaults = { down: 3, holdBottom: 1, up: 3, holdTop: 1, reps: 8, sets: 3, rest: 60, tick: true, voice: true };
+  let cfg = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem("slowTrainerCfg") || "{}");
+    cfg = { ...defaults, ...saved };
+  } catch (e) { /* 破損時はデフォルト */ }
+
+  const save = () => localStorage.setItem("slowTrainerCfg", JSON.stringify(cfg));
+
+  // ===== DOM =====
+  const $ = (id) => document.getElementById(id);
+  const display = $("display"), ring = $("ring");
+  const phaseName = $("phaseName"), phaseArrow = $("phaseArrow");
+  const countNum = $("countNum"), subLabel = $("subLabel");
+  const setNow = $("setNow"), setTotal = $("setTotal");
+  const repNow = $("repNow"), repTotal = $("repTotal");
+  const repDots = $("repDots");
+  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
+  const RING_LEN = 2 * Math.PI * 108;
+
+  // ステッパー初期化
+  document.querySelectorAll(".stepper").forEach(st => {
+    const key = st.dataset.key;
+    const min = +st.dataset.min, max = +st.dataset.max, step = +(st.dataset.step || 1);
+    const val = st.querySelector(".val");
+    val.textContent = cfg[key];
+    const change = (d) => {
+      cfg[key] = Math.min(max, Math.max(min, cfg[key] + d * step));
+      val.textContent = cfg[key];
+      save();
+      clearPresetHighlight();
+      if (state === "idle") renderIdle();
+    };
+    st.querySelector(".minus").addEventListener("click", () => change(-1));
+    st.querySelector(".plus").addEventListener("click", () => change(1));
+  });
+
+  // プリセット
+  const presetBtns = document.querySelectorAll(".presets button");
+  const clearPresetHighlight = () => presetBtns.forEach(b => b.classList.remove("active"));
+  const syncPresetHighlight = () => {
+    clearPresetHighlight();
+    presetBtns.forEach(b => {
+      const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
+      if (cfg.down === d && cfg.holdBottom === hb && cfg.up === u && cfg.holdTop === ht) b.classList.add("active");
+    });
+  };
+  presetBtns.forEach(b => b.addEventListener("click", () => {
+    const [d, hb, u, ht] = b.dataset.preset.split(",").map(Number);
+    Object.assign(cfg, { down: d, holdBottom: hb, up: u, holdTop: ht });
+    document.querySelectorAll(".stepper").forEach(st => {
+      if (st.dataset.key in cfg) st.querySelector(".val").textContent = cfg[st.dataset.key];
+    });
+    save();
+    syncPresetHighlight();
+    if (state === "idle") renderIdle();
+  }));
+  syncPresetHighlight();
+
+  // トグル
+  $("tickToggle").checked = cfg.tick;
+  $("voiceToggle").checked = cfg.voice;
+  $("tickToggle").addEventListener("change", e => { cfg.tick = e.target.checked; save(); });
+  $("voiceToggle").addEventListener("change", e => { cfg.voice = e.target.checked; save(); });
+
+  // ===== サウンド =====
+  let audioCtx = null;
+  const ensureAudio = () => {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  };
+  const beep = (freq, dur = 0.08, vol = 0.5, type = "square") => {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  };
+  const sounds = {
+    tick:       () => beep(1000, 0.05, 0.25),
+    phaseDown:  () => beep(440, 0.15, 0.6),           // 低音 = 下ろす
+    phaseUp:    () => beep(880, 0.15, 0.6),           // 高音 = 上げる
+    hold:       () => beep(660, 0.1, 0.45),
+    repDone:    () => { beep(1200, 0.09, 0.5); setTimeout(() => beep(1500, 0.09, 0.5), 110); },
+    setDone:    () => { [880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.14, 0.6), i * 150)); },
+    allDone:    () => { [660, 880, 1100, 1320, 1760].forEach((f, i) => setTimeout(() => beep(f, 0.18, 0.6, "triangle"), i * 160)); },
+    countdown:  () => beep(700, 0.1, 0.5),
+    go:         () => beep(1400, 0.25, 0.6),
+  };
+
+  const speak = (text) => {
+    if (!cfg.voice || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP";
+    u.rate = 1.15;
+    speechSynthesis.speak(u);
+  };
+
+  // ===== Wake Lock =====
+  let wakeLock = null;
+  const acquireWakeLock = async () => {
+    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  };
+  const releaseWakeLock = () => { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state === "running") acquireWakeLock();
+  });
+
+  // ===== タイマー本体 =====
+  // フェーズ列を構築してインデックスで進行する
+  let state = "idle";          // idle | running | paused | done
+  let plan = [];               // {kind, label, arrow, secs, color, rep, set, announce}
+  let planIdx = 0;
+  let secLeft = 0;             // 現フェーズ残り秒
+  let timerId = null;
+  let phaseStart = 0;          // performance.now() 基準
+  let phaseDur = 0;
+  let pausedElapsed = 0;
+
+  const COLORS = {
+    down: "var(--down)", up: "var(--up)", hold: "var(--hold)",
+    rest: "var(--rest)", ready: "var(--accent)",
+  };
+
+  const buildPlan = () => {
+    const p = [];
+    p.push({ kind: "ready", label: "準備", arrow: "", secs: 5, color: COLORS.ready, set: 1, rep: 0, announce: "まもなく開始" });
+    for (let s = 1; s <= cfg.sets; s++) {
+      for (let r = 1; r <= cfg.reps; r++) {
+        p.push({ kind: "down", label: "下ろす", arrow: "↓", secs: cfg.down, color: COLORS.down, set: s, rep: r, announce: "下ろす" });
+        if (cfg.holdBottom > 0)
+          p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdBottom, color: COLORS.hold, set: s, rep: r, announce: "キープ" });
+        p.push({ kind: "up", label: "上げる", arrow: "↑", secs: cfg.up, color: COLORS.up, set: s, rep: r, announce: "上げる" });
+        if (cfg.holdTop > 0)
+          p.push({ kind: "hold", label: "静止", arrow: "・", secs: cfg.holdTop, color: COLORS.hold, set: s, rep: r, announce: "キープ" });
+      }
+      if (s < cfg.sets && cfg.rest > 0)
+        p.push({ kind: "rest", label: "休憩", arrow: "☕", secs: cfg.rest, color: COLORS.rest, set: s, rep: cfg.reps, announce: `${s}セット終了。休憩` });
+    }
+    return p;
+  };
+
+  const renderDots = (set, rep) => {
+    repDots.innerHTML = "";
+    if (cfg.reps > 30) return;
+    for (let i = 1; i <= cfg.reps; i++) {
+      const d = document.createElement("span");
+      if (i < rep) d.classList.add("done");
+      else if (i === rep) d.classList.add("now");
+      repDots.appendChild(d);
+    }
+  };
+
+  const renderIdle = () => {
+    setNow.textContent = "1";
+    setTotal.textContent = cfg.sets;
+    repNow.textContent = "0";
+    repTotal.textContent = cfg.reps;
+    phaseArrow.textContent = "";
+    phaseName.textContent = "準備OK";
+    const oneRep = cfg.down + cfg.holdBottom + cfg.up + cfg.holdTop;
+    const total = oneRep * cfg.reps * cfg.sets + cfg.rest * (cfg.sets - 1);
+    const m = Math.floor(total / 60), sec = total % 60;
+    countNum.textContent = "–";
+    subLabel.textContent = `1レップ ${oneRep}秒 ／ 合計 約${m}分${sec ? sec + "秒" : ""}`;
+    ring.style.strokeDashoffset = RING_LEN;
+    ring.style.stroke = COLORS.ready;
+    renderDots(1, 0);
+  };
+
+  const enterPhase = (idx) => {
+    planIdx = idx;
+    const ph = plan[idx];
+    secLeft = ph.secs;
+    phaseDur = ph.secs;
+    phaseStart = performance.now();
+    pausedElapsed = 0;
+
+    phaseArrow.textContent = ph.arrow;
+    phaseName.textContent = ph.label;
+    countNum.textContent = secLeft;
+    ring.style.stroke = ph.color;
+    setNow.textContent = ph.set;
+    repNow.textContent = ph.kind === "ready" ? 0 : ph.rep;
+    renderDots(ph.set, ph.kind === "ready" || ph.kind === "rest" ? 0 : ph.rep);
+    display.classList.remove("flash");
+    void display.offsetWidth;
+    display.classList.add("flash");
+
+    if (ph.kind === "ready") {
+      subLabel.textContent = "開始カウントダウン";
+    } else if (ph.kind === "rest") {
+      subLabel.textContent = `次: セット ${ph.set + 1}`;
+    } else {
+      subLabel.textContent = `セット${ph.set} レップ${ph.rep}`;
+    }
+
+    // フェーズ開始音・音声
+    if (ph.kind === "down") { sounds.phaseDown(); speak(ph.announce); }
+    else if (ph.kind === "up") { sounds.phaseUp(); speak(ph.announce); }
+    else if (ph.kind === "hold") { sounds.hold(); if (ph.secs >= 2) speak(ph.announce); }
+    else if (ph.kind === "rest") { sounds.setDone(); speak(ph.announce); }
+    else if (ph.kind === "ready") { speak("始めます"); }
+  };
+
+  const advance = () => {
+    const cur = plan[planIdx];
+    // レップ完了音（上で静止が最後 or 上げるが最後のフェーズだったとき）
+    const next = plan[planIdx + 1];
+    if (cur && cur.kind !== "ready" && cur.kind !== "rest" && next &&
+        (next.kind === "down" || next.kind === "rest") && cur.rep >= 1) {
+      sounds.repDone();
+    }
+    if (!next) { finish(); return; }
+    if (cur.kind === "ready") sounds.go();
+    enterPhase(planIdx + 1);
+  };
+
+  const loop = () => {
+    if (state !== "running") return;
+    const elapsed = (performance.now() - phaseStart) / 1000 + pausedElapsed;
+    const remain = phaseDur - elapsed;
+    // リング更新（滑らかに）
+    const frac = Math.min(1, elapsed / phaseDur);
+    ring.style.strokeDashoffset = RING_LEN * (1 - frac);
+
+    const newSecLeft = Math.max(0, Math.ceil(remain));
+    if (newSecLeft !== secLeft) {
+      secLeft = newSecLeft;
+      if (secLeft > 0) {
+        countNum.textContent = secLeft;
+        const ph = plan[planIdx];
+        if (ph.kind === "ready") {
+          sounds.countdown();
+        } else if (ph.kind === "rest") {
+          if (secLeft <= 3) sounds.countdown();
+          else if (cfg.tick && secLeft % 10 === 0) sounds.tick();
+          countNum.textContent = secLeft;
+        } else if (cfg.tick) {
+          sounds.tick();
+        }
+      }
+    }
+    if (remain <= 0) advance();
+  };
+
+  const start = () => {
+    ensureAudio();
+    if (state === "idle" || state === "done") {
+      plan = buildPlan();
+      state = "running";
+      setTotal.textContent = cfg.sets;
+      repTotal.textContent = cfg.reps;
+      enterPhase(0);
+    } else if (state === "paused") {
+      state = "running";
+      phaseStart = performance.now();
+    }
+    startBtn.textContent = "一時停止";
+    startBtn.classList.add("running");
+    acquireWakeLock();
+    // rAFはタブ非表示で止まるため、setIntervalで駆動（進行はタイムスタンプ基準）
+    clearInterval(timerId);
+    timerId = setInterval(loop, 100);
+  };
+
+  const pause = () => {
+    if (state !== "running") return;
+    pausedElapsed += (performance.now() - phaseStart) / 1000;
+    state = "paused";
+    clearInterval(timerId);
+    startBtn.textContent = "再開";
+    startBtn.classList.remove("running");
+    subLabel.textContent = "一時停止中";
+    speechSynthesis && speechSynthesis.cancel();
+  };
+
+  const reset = () => {
+    state = "idle";
+    clearInterval(timerId);
+    startBtn.textContent = "スタート";
+    startBtn.classList.remove("running");
+    releaseWakeLock();
+    speechSynthesis && speechSynthesis.cancel();
+    renderIdle();
+  };
+
+  const finish = () => {
+    state = "done";
+    clearInterval(timerId);
+    startBtn.textContent = "もう一度";
+    startBtn.classList.remove("running");
+    releaseWakeLock();
+    phaseArrow.textContent = "🎉";
+    phaseName.textContent = "完了！";
+    countNum.textContent = "✓";
+    subLabel.textContent = `${cfg.sets}セット × ${cfg.reps}レップ お疲れさまでした`;
+    ring.style.strokeDashoffset = 0;
+    ring.style.stroke = COLORS.up;
+    renderDots(cfg.sets, cfg.reps + 1);
+    sounds.allDone();
+    speak("トレーニング完了。お疲れさまでした");
+  };
+
+  startBtn.addEventListener("click", () => {
+    if (state === "running") pause(); else start();
+  });
+  resetBtn.addEventListener("click", reset);
+
+  renderIdle();
+
+  // PWA: サービスワーカー登録（オフライン対応）
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
