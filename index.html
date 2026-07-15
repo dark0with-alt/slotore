@@ -255,6 +255,35 @@
   .menu-tools { display: flex; gap: 8px; }
   .menu-tools button { flex: 1; padding: 12px; font-size: 13px; background: var(--panel); color: var(--muted); }
 
+  /* ===== カードトレーニング ===== */
+  .playing-card {
+    width: 150px; height: 210px;
+    margin: 6px auto;
+    background: #f7f8fd;
+    border-radius: 14px;
+    color: #20233a;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  }
+  .playing-card .rank { font-size: 52px; font-weight: 800; line-height: 1; }
+  .playing-card .suit { font-size: 44px; line-height: 1; }
+  .playing-card.red { color: #d63a3a; }
+  .playing-card.back { background: linear-gradient(135deg, var(--panel2), #2e3763); color: var(--muted); }
+  .cd-exercise { font-size: 20px; font-weight: 700; margin-top: 10px; min-height: 1.3em; }
+  .cd-reps { font-size: 34px; font-weight: 800; color: var(--accent); min-height: 1.2em; }
+  .cd-totals { margin-top: 8px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .ex-input {
+    background: var(--panel);
+    border: none; border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text);
+    width: 56%;
+    text-align: right;
+    font-family: inherit;
+    font-size: 14px;
+  }
+
   /* ===== 下部タブ ===== */
   .tabbar {
     position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
@@ -528,11 +557,94 @@
   </div>
 </div>
 
+  <!-- ============ カード（カール・ゴッチ式） ============ -->
+  <div class="view" id="view-cards">
+    <div class="display" id="cd-display">
+      <div class="status-row">
+        <div>カード <b id="cd-doneNum">0</b> / <span id="cd-totalNum">52</span></div>
+        <div>累計 <b id="cd-repsTotal">0</b> 回</div>
+      </div>
+      <div class="playing-card back" id="cd-card">
+        <div class="rank" id="cd-rank">🂠</div>
+        <div class="suit" id="cd-suit"></div>
+      </div>
+      <div class="cd-exercise" id="cd-exercise">スタートでシャッフル</div>
+      <div class="cd-reps" id="cd-reps"></div>
+      <div class="cd-totals" id="cd-totals"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-main" id="cd-startBtn">スタート</button>
+      <button class="btn-sub" id="cd-resetBtn">リセット</button>
+    </div>
+
+    <div class="settings">
+      <h2>スートごとの種目</h2>
+      <div class="field">
+        <span class="name" style="font-size:16px">♠ スペード</span>
+        <input class="ex-input" data-suit="spades" maxlength="20">
+      </div>
+      <div class="field">
+        <span class="name" style="font-size:16px">♣ クラブ</span>
+        <input class="ex-input" data-suit="clubs" maxlength="20">
+      </div>
+      <div class="field">
+        <span class="name" style="font-size:16px; color:#ff8a8a">♥ ハート</span>
+        <input class="ex-input" data-suit="hearts" maxlength="20">
+      </div>
+      <div class="field">
+        <span class="name" style="font-size:16px; color:#ff8a8a">♦ ダイヤ</span>
+        <input class="ex-input" data-suit="diamonds" maxlength="20">
+      </div>
+
+      <h2>回数ルール（数字カードは数字＝回数）</h2>
+      <div class="grid">
+        <div class="field">
+          <span class="name">絵札 J/Q/K</span>
+          <div class="stepper" data-key="face" data-min="1" data-max="30">
+            <button class="minus">−</button><span class="val">10</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">エース A</span>
+          <div class="stepper" data-key="ace" data-min="1" data-max="30">
+            <button class="minus">−</button><span class="val">11</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">ジョーカー枚数</span>
+          <div class="stepper" data-key="jokers" data-min="0" data-max="2">
+            <button class="minus">−</button><span class="val">0</span><button class="plus">＋</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="name">ジョーカー回数</span>
+          <div class="stepper" data-key="jokerReps" data-min="1" data-max="50">
+            <button class="minus">−</button><span class="val">20</span><button class="plus">＋</button>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name">🃏 ジョーカーの種目</span>
+        <input class="ex-input" data-suit="jokerEx" maxlength="20">
+      </div>
+
+      <h2>サウンド</h2>
+      <div class="toggle-row">
+        <span class="name">音声ガイド（種目と回数を読み上げ）</span>
+        <label class="switch"><input type="checkbox" id="cd-voiceToggle" checked><span class="slider"></span></label>
+      </div>
+
+      <p class="note">カール・ゴッチ式デッキトレーニング。山札がなくなるまで1枚ずつこなします。<br>途中でアプリを閉じても続きから再開できます。</p>
+    </div>
+  </div>
+
 <!-- 下部タブ -->
 <nav class="tabbar">
   <button data-view="slotore" data-title="スロトレ・メトロノーム"><span class="ico">🏋️</span>スロトレ</button>
   <button data-view="tabata" data-title="タバタ・HIIT"><span class="ico">🔥</span>タバタ</button>
   <button data-view="timer" data-title="シンプルタイマー"><span class="ico">⏲️</span>タイマー</button>
+  <button data-view="cards" data-title="デッキトレーニング"><span class="ico">🃏</span>カード</button>
   <button data-view="menu" data-title="トレーニングメニュー"><span class="ico">📋</span>メニュー</button>
 </nav>
 
@@ -1224,6 +1336,180 @@ const App = (() => {
   startBtn.addEventListener("click", () => { if (state === "running") pause(); else start(); });
   resetBtn.addEventListener("click", reset);
   render();
+})();
+
+/* ================= モード5: カード（カール・ゴッチ式） ================= */
+(() => {
+  const root = document.getElementById("view-cards");
+  const defaults = {
+    spades: "ヒンズースクワット", clubs: "ヒンズースクワット",
+    hearts: "プッシュアップ", diamonds: "プッシュアップ",
+    face: 10, ace: 11, jokers: 0, jokerReps: 20, jokerEx: "バーピー", voice: true
+  };
+  const cfg = App.loadCfg("cardsCfg", defaults);
+  const save = () => localStorage.setItem("cardsCfg", JSON.stringify(cfg));
+
+  const $ = (id) => document.getElementById("cd-" + id);
+  const cardEl = $("card"), rankEl = $("rank"), suitEl = $("suit");
+  const exerciseEl = $("exercise"), repsEl = $("reps"), totalsEl = $("totals");
+  const doneNum = $("doneNum"), totalNum = $("totalNum"), repsTotal = $("repsTotal");
+  const startBtn = $("startBtn"), resetBtn = $("resetBtn");
+
+  App.initSteppers(root, cfg, () => { save(); if (state === "idle") renderIdle(); });
+  root.querySelectorAll(".ex-input").forEach(inp => {
+    inp.value = cfg[inp.dataset.suit];
+    inp.addEventListener("change", () => {
+      const v = inp.value.trim();
+      if (v) cfg[inp.dataset.suit] = v; else inp.value = cfg[inp.dataset.suit];
+      save();
+    });
+  });
+  $("voiceToggle").checked = cfg.voice;
+  $("voiceToggle").addEventListener("change", e => { cfg.voice = e.target.checked; save(); });
+  const speak = (t) => { if (cfg.voice) App.speak(t); };
+
+  const SUIT_SYM = { S: "♠", C: "♣", H: "♥", D: "♦" };
+  const SUIT_KEY = { S: "spades", C: "clubs", H: "hearts", D: "diamonds" };
+
+  let state = "idle";   // idle | running | done
+  let deck = [], idx = 0, totals = {};
+
+  const saveRun = () => localStorage.setItem("cardsRun", JSON.stringify({ deck, idx, totals }));
+  const clearRun = () => localStorage.removeItem("cardsRun");
+
+  const buildDeck = () => {
+    const d = [];
+    for (const s of ["S", "C", "H", "D"])
+      for (let r = 1; r <= 13; r++) d.push({ s, r });
+    for (let j = 0; j < cfg.jokers; j++) d.push({ s: "J", r: 0 });
+    // Fisher-Yates シャッフル
+    for (let i = d.length - 1; i > 0; i--) {
+      const k = Math.floor(Math.random() * (i + 1));
+      [d[i], d[k]] = [d[k], d[i]];
+    }
+    return d;
+  };
+
+  const repsFor = (c) => c.s === "J" ? cfg.jokerReps : (c.r === 1 ? cfg.ace : (c.r > 10 ? cfg.face : c.r));
+  const exFor = (c) => c.s === "J" ? cfg.jokerEx : cfg[SUIT_KEY[c.s]];
+  const rankLabel = (c) => {
+    if (c.s === "J") return "JOKER";
+    return ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"][c.r - 1];
+  };
+
+  const grandTotal = () => Object.values(totals).reduce((a, b) => a + b, 0);
+
+  const renderTotals = () => {
+    const parts = Object.entries(totals).map(([name, n]) => `${name}: ${n}回`);
+    totalsEl.textContent = parts.join(" ／ ");
+    repsTotal.textContent = grandTotal();
+  };
+
+  const renderCard = (c) => {
+    cardEl.classList.remove("back", "red");
+    if (c.s === "H" || c.s === "D") cardEl.classList.add("red");
+    if (c.s === "J") {
+      rankEl.textContent = "🃏";
+      suitEl.textContent = "JOKER";
+      suitEl.style.fontSize = "20px";
+    } else {
+      rankEl.textContent = rankLabel(c);
+      suitEl.textContent = SUIT_SYM[c.s];
+      suitEl.style.fontSize = "";
+    }
+    exerciseEl.textContent = exFor(c);
+    repsEl.textContent = `${repsFor(c)} 回`;
+    doneNum.textContent = idx;
+    totalNum.textContent = deck.length;
+    App.flash($("display"));
+  };
+
+  const renderIdle = () => {
+    cardEl.classList.add("back");
+    cardEl.classList.remove("red");
+    rankEl.textContent = "🂠";
+    suitEl.textContent = "";
+    exerciseEl.textContent = "スタートでシャッフル";
+    repsEl.textContent = "";
+    totalsEl.textContent = "";
+    doneNum.textContent = "0";
+    totalNum.textContent = 52 + cfg.jokers;
+    repsTotal.textContent = "0";
+    startBtn.textContent = "スタート";
+  };
+
+  const reveal = (announce) => {
+    const c = deck[idx];
+    renderCard(c);
+    renderTotals();
+    if (announce) {
+      App.beep(900, 0.06, 0.4);
+      speak(`${exFor(c)}、${repsFor(c)}回`);
+    }
+    startBtn.textContent = "できた！次へ";
+  };
+
+  const finish = () => {
+    state = "done";
+    clearRun();
+    cardEl.classList.add("back");
+    cardEl.classList.remove("red");
+    rankEl.textContent = "🎉";
+    suitEl.textContent = "";
+    exerciseEl.textContent = "デッキ完了！お疲れさまでした";
+    repsEl.textContent = `合計 ${grandTotal()} 回`;
+    doneNum.textContent = deck.length;
+    renderTotals();
+    startBtn.textContent = "もう一度";
+    [660, 880, 1100, 1320, 1760].forEach((f, i) => setTimeout(() => App.beep(f, 0.18, 0.6, "triangle"), i * 160));
+    App.buzz([200, 100, 200, 100, 400]);
+    speak(`デッキ完了。合計${grandTotal()}回、お疲れさまでした`);
+  };
+
+  const start = () => {
+    App.ensureAudio();
+    if (state === "idle" || state === "done") {
+      deck = buildDeck();
+      idx = 0;
+      totals = {};
+      state = "running";
+      saveRun();
+      reveal(true);
+    } else {
+      // 現在のカードを完了として集計し、次へ
+      const c = deck[idx];
+      const name = exFor(c);
+      totals[name] = (totals[name] || 0) + repsFor(c);
+      idx++;
+      if (idx >= deck.length) { finish(); return; }
+      saveRun();
+      reveal(true);
+    }
+  };
+
+  const reset = () => {
+    state = "idle";
+    clearRun();
+    speechSynthesis && speechSynthesis.cancel();
+    renderIdle();
+  };
+
+  // 中断したデッキの復元
+  try {
+    const run = JSON.parse(localStorage.getItem("cardsRun") || "null");
+    if (run && Array.isArray(run.deck) && run.idx < run.deck.length) {
+      deck = run.deck;
+      idx = run.idx;
+      totals = run.totals || {};
+      state = "running";
+      reveal(false);
+    } else {
+      renderIdle();
+    }
+  } catch (e) { renderIdle(); }
+
+  startBtn.addEventListener("click", start);
+  resetBtn.addEventListener("click", reset);
 })();
 
 /* ================= モード4: トレーニングメニュー ================= */

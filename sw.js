@@ -1,4 +1,4 @@
-const CACHE = "slotore-v2";
+const CACHE = "slotore-v3";
 const ASSETS = [
   "./",
   "./index.html",
